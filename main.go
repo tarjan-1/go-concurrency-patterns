@@ -11,32 +11,56 @@ type Result struct {
 	Err error
 }
 
-func worker(url string, wg *sync.WaitGroup, resultChan chan Result) {
-	defer wg.Done()
-
-	time.Sleep(50 * time.Millisecond)
-	resultChan <- Result{Value: url, Err: nil}
+var jobs = []string{
+	"https://example.com/image1.jpg",
+	"https://example.com/image2.jpg",
+	"https://example.com/image3.jpg",
+	"https://example.com/image4.jpg",
+	"https://example.com/image5.jpg",
+	"https://example.com/image6.jpg",
+	"https://example.com/image7.jpg",
+	"https://example.com/image8.jpg",
+	"https://example.com/image9.jpg",
+	"https://example.com/image10.jpg",
 }
 
-func main() {
+func worker(jobsChan chan string, wg *sync.WaitGroup, resultChan chan Result) {
+	defer wg.Done()
+
+	for job := range jobsChan {
+		// Simulate image processing
+		time.Sleep(50 * time.Millisecond) // Simulating processing time
+		fmt.Printf("image processed: %s\n", job)
+		resultChan <- Result{Value: job, Err: nil}
+	}
+
+	fmt.Println("Worker finished")
+}
+
+func main() {		
 	startTime := time.Now()
-	img1 := "https://www.google.com/images/branding/googlelogo/1x/googlelogo_color_272x92dp.png"
-	img2 := "https://www.google.com/images/branding/googlelogo/1x/googlelogo_color_272x92dp.png"
+
+	// fixing the worker size to 5
+	var workerSize = 5
 
 	var wg sync.WaitGroup
-	resultChan := make(chan Result, 2)
-	
-	wg.Add(1)
-	go worker(img1, &wg, resultChan)
+	jobsChan := make(chan string, len(jobs))
+	resultChan := make(chan Result, len(jobs))
 
-	fmt.Printf("Processed image: %s\n", <-resultChan)
-	
-	wg.Add(1)
-	go worker(img2, &wg, resultChan)
-	fmt.Printf("Processed image: %s\n", <-resultChan)
+	for i := 0; i < workerSize; i++ {
+		wg.Add(1)
+		go worker(jobsChan, &wg, resultChan)
+	}
 
-	wg.Wait()
-	close(resultChan)
+	go func(){
+		wg.Wait()
+		close(resultChan)
+	}()
+		
+	for _, job := range jobs {
+		jobsChan <- job
+	}
+	close(jobsChan)
 
 	for result := range resultChan {
 		if result.Err != nil {
